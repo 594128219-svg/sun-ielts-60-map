@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>英语地图 · 6.5 远征｜手机入口</title>
+<style>
+:root{--bg:#0d1511;--panel:#16221b;--gold:#e8b96a;--gold2:#f6d79b;--txt:#f3ece0;--muted:#a2ab9f;--line:rgba(232,185,106,.25)}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(circle at 50% 0%,#1f3026 0%,var(--bg) 65%);color:var(--txt);font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;padding:24px 18px 40px}
+.wrap{max-width:460px;margin:0 auto}
+h1{margin:0 0 6px;font-size:22px;color:var(--gold2);letter-spacing:.5px}
+.sub{margin:0 0 22px;font-size:13px;color:var(--muted);line-height:1.6}
+a.card{display:block;text-decoration:none;color:var(--txt);background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:17px 18px;margin-bottom:12px;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+a.card:active{transform:scale(.99)}
+a.card .t{font-size:17px;font-weight:700;color:var(--gold2);margin-bottom:5px}
+a.card .d{font-size:12.5px;color:var(--muted);line-height:1.5}
+a.card .go{float:right;color:var(--gold);font-size:20px;margin-top:-3px}
+.note{margin-top:22px;font-size:11.5px;color:var(--muted);line-height:1.7;border-top:1px solid var(--line);padding-top:14px}
+</style>
+<script>
+(function(){
+  var m = location.search.match(/[?&]sharecode=([^&]+)/);
+  if(!m) return;
+  var sc = decodeURIComponent(m[1]);
+  window.__withSC = function(u){
+    if(!u || u.indexOf('sharecode=')>=0 || !/\.html?($|[?#])/.test(u)) return u;
+    return u.replace(/(\.html?)(?=[?#]|$)/, '$1?sharecode=' + encodeURIComponent(sc));
+  };
+  document.addEventListener('DOMContentLoaded', function(){
+    document.querySelectorAll('a[href]').forEach(function(a){
+      var h = a.getAttribute('href'); if(h) a.setAttribute('href', window.__withSC(h));
+    });
+    document.addEventListener('click', function(e){
+      var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+      if(!a) return;
+      var h = a.getAttribute('href');
+      if(h && /\.html?($|[?#])/.test(h) && h.indexOf('sharecode=')<0){
+        e.preventDefault(); location.href = window.__withSC(h);
+      }
+    }, true);
+  });
+})();
+</script>
+</head>
+<body>
+<div class="wrap">
+  <h1>英语地图 · 6.5 远征 ✦</h1>
+  <p class="sub" id="sub">从发音谷到山顶 · 60 课闯关 · 进度自动保存</p>
+
+  <a class="card" id="resumeCard" href="tasks.html" style="display:none;border-color:var(--gold)">
+    <span class="go">→</span>
+    <div class="t" id="rTitle">继续上次进度</div>
+    <div class="d" id="rDesc"></div>
+  </a>
+
+  <a class="card" href="tasks.html">
+    <span class="go">→</span>
+    <div class="t">20 关任务卡</div>
+    <div class="d">20 个不同场景 × 40 组对话 · 上半双人画面 · 下半三选一，选对才推进</div>
+  </a>
+
+  <a class="card" href="index.html">
+    <span class="go">→</span>
+    <div class="t">60 课完整地图</div>
+    <div class="d">01–30 话题闯关 · 31–60 雅思 Part 1 / 2 / 3 ＋ 大写作</div>
+  </a>
+
+  <a class="card" href="topic.html">
+    <span class="go">→</span>
+    <div class="t">20 话题词墙与题库</div>
+    <div class="d">20 话题全铺进 20 关与 60 课地图 · 60 组 Part 1 问答 · 35 张 Part 2 题卡</div>
+  </a>
+
+  <a class="card" href="listen.html">
+    <span class="go">→</span>
+    <div class="t">8 关听力 · 回声谷</div>
+    <div class="d">名字拼写 / 数字价格 / 时间日期 / 地址联系方式 / 场景应答 / 短对话 / 独白 / 雅思 S1 电话，共 80 题，每题可重听</div>
+  </a>
+
+  <a class="card" href="drama.html">
+    <span class="go">→</span>
+    <div class="t">5 关静态短剧 · 剧情速通</div>
+    <div class="d">购物 / 餐厅 / 车站 / 看病 / 电话，每关约 10–15 步；想练 40 组完整对话请进「20 关任务卡」第 08 / 09 / 12 / 13 / 14 关</div>
+  </a>
+
+  <div class="note">通过 Tailscale 直连本机，进度存在手机浏览器本地。若页面打不开，确认手机 Tailscale 已连接。</div>
+</div>
+<script>
+(function(){
+  var done={}; try{done=JSON.parse(localStorage.getItem('sun_tc20_v1')||'{}');}catch(e){}
+  var passed=0; for(var k=1;k<=20;k++) if(done[k]&&done[k].pass) passed++;
+  var mapDone=8;
+  try{
+    var mp=JSON.parse(localStorage.getItem('sun_map60_v1')||'{}');
+    var seen={}; mapDone=0;
+    for(var k=1;k<=60;k++){
+      var ok=mp[k]&&mp[k].pass;
+      if(!ok&&k<=20&&done[k]&&done[k].pass) ok=true;
+      if(ok){seen[k]=1;mapDone++;}
+    }
+  }catch(e){}
+  document.getElementById('sub').textContent='地图已走 '+mapDone+'/60 · 任务卡已通关 '+passed+'/20 · 两套进度各自保存';
+  var recent=null, ts=-1;
+  for(var k=1;k<=20;k++){
+    try{var st=JSON.parse(localStorage.getItem('sun_tc40_state_'+k)||'null');
+      if(st&&st.idx>0&&st.idx<40&&(st.ts||0)>ts){ts=st.ts||0;recent={k:k,idx:st.idx};}}catch(e){}
+  }
+  var target=recent?recent.k:null;
+  if(!target){
+    if(passed===0){ target=9; }  // 对齐地图当前站「第 09 站」
+    else { for(var k=1;k<=20;k++) if(!(done[k]&&done[k].pass)){target=k;break;} }
+  }
+  var card=document.getElementById('resumeCard');
+  if(target){
+    card.href='tasks.html#l'+String(target).padStart(2,'0');
+    document.getElementById('rTitle').textContent=recent?'继续上次 · 第 '+String(target).padStart(2,'0')+' 关':(target===9?'接着地图当前站 · 第 09 关':'从这里开始 · 第 '+String(target).padStart(2,'0')+' 关');
+    document.getElementById('rDesc').textContent=recent?('断点保存在第 '+(recent.idx+1)+'/40 组，点开直接接着做'):('本关尚未通关，点开进入 40 组任务卡');
+    card.style.display='block';
+  } else if(passed===20){
+    card.href='tasks.html#l01';
+    document.getElementById('rTitle').textContent='20 关全部通关 ✦';
+    document.getElementById('rDesc').textContent='可随时回任意一关复习，或看上次结果';
+    card.style.display='block';
+  }
+})();
+</script>
+</body>
+</html>
