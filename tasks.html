@@ -368,7 +368,7 @@ function goLesson(n,updateHash=true,resume=false){
 }
 /* ===== 第 2 步跟读判定 + 第 3 步打字复现 ===== */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-let sayRec=null, sayTarget='', sayPassed=false, typePassed=false, sayForceManual=false;
+let sayRec=null, sayTarget='', sayPassed=false, typePassed=false, sayForceManual=false, sayTimer=null;
 function norm(s){return (s||'').toLowerCase().replace(/[\u2019\u2018]/g,"'").replace(/[^a-z0-9' ]+/g,' ').replace(/\s+/g,' ').trim();}
 function wsplit(s){return norm(s).split(' ').filter(Boolean);}
 function simScore(a,b){
@@ -461,6 +461,8 @@ function runSay(){
   };
   try{
     sayRec.start();
+    if(sayTimer){clearTimeout(sayTimer);}
+    sayTimer=setTimeout(function(){ if(sayRec){ try{sayRec.stop();}catch(e){} } },9000);
     $('sayBtn').className='sbtn rec'; $('sayBtn').textContent='● 正在听…读完点一下停';
     $('sayFb').className='sfb'; $('sayFb').textContent='';
     $('sayLive').textContent='';
