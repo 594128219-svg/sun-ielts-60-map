@@ -107,9 +107,9 @@ html,body{margin:0;min-height:100%;background:radial-gradient(circle at 50% 0%,#
 .up .base b{color:var(--green)}
 .stages{display:none;margin-top:10px}
 .stages.show{display:block}
-.stage{display:none;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:9px;background:var(--panel2)}
-.stage.show{display:block}
-.stage.on{border-color:rgba(232,185,106,.55);box-shadow:0 0 0 1px rgba(232,185,106,.18) inset}
+.stages>.stage{display:none;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:9px;background:var(--panel2)}
+.stages>.stage.show{display:block}
+.stages>.stage.on{border-color:rgba(232,185,106,.55);box-shadow:0 0 0 1px rgba(232,185,106,.18) inset}
 .shead{font-size:11.5px;letter-spacing:.6px;color:var(--gold);font-weight:700;margin-bottom:6px}
 .stell{font-size:15px;font-weight:700;line-height:1.4;color:var(--gold2);margin-bottom:8px}
 .sbtns{display:flex;gap:8px;flex-wrap:wrap}
@@ -375,7 +375,7 @@ function goLesson(n,updateHash=true,resume=false){
   const d=DATA[no];
   fillSelect(); renderBrief();
   $('sel').value=String(no); fillJump();
-  $('lessonTag').textContent='LESSON '+String(no).padStart(2,'0')+'/20';
+  $('lessonTag').textContent='LESSON '+String(no).padStart(2,'0')+'/'+Object.keys(DATA).length;
   $('meName').textContent=d.me; $('meEn').textContent='SUN · STUDENT'; $('meFoot').textContent=d.scene;
   $('stName').textContent=d.role; $('stEn').textContent=d.roleEn.toUpperCase(); $('stFoot').textContent=d.scene;
   $('taskbox').style.display='block'; $('result').className='result';
