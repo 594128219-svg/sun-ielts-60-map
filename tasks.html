@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<title>英语地图 · 6.5 远征｜任务卡 30 关 × 40 组</title>
+<title>英语地图 · 6.5 远征｜任务卡 20 关 × 40 组</title>
 <style>
 :root{--bg:#0d1511;--panel:#16221b;--panel2:#1d2c23;--gold:#e8b96a;--gold2:#f6d79b;--green:#8fd3a6;--red:#e8887a;--txt:#f3ece0;--muted:#a2ab9f;--line:rgba(232,185,106,.22)}
 *{box-sizing:border-box}
@@ -450,7 +450,7 @@ function renderBrief(){
   $('bGoal').textContent='任务目标：'+e.goal+' ｜ 身份：'+e.role+' ｜ 话题：'+DATA[no].topicTag;
   const d=DATA[no];
   $('bVocab').innerHTML=e.vocab.map(v=>'<div class="vchip"><b>'+v[0]+'</b><span>'+v[1]+'</span></div>').join('');
-  const wallHref = (location.pathname.indexOf('tasks.html')>=0 ? 'topic.html' : 'Sun话题词墙与题库.html')+'#t'+d.topicId;
+  const wallHref = (location.pathname.indexOf('tasks.html')>=0 ? 'topic.html' : 'topic.html')+'#t'+d.topicId;
   $('bTopic').innerHTML='<div class="vchip" style="grid-column:1/-1"><b>主话题 #'+d.topicId+' '+d.topicTag+'</b><span>关联话题：'+d.topicRelated.join(' / ')+' · <a href="'+wallHref+'" style="color:var(--gold)">打开 20 话题词墙</a></span></div>'+
     d.topicWords.map(w=>'<div class="vchip"><b>'+w[0]+'</b>'+(w[1]?'<span>'+w[1]+'</span>':'')+'</div>').join('')+
     d.topicSents.map(s=>'<div class="vchip" style="grid-column:1/-1"><span>'+s+'</span></div>').join('')+
