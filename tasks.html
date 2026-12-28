@@ -17,6 +17,7 @@ html,body{margin:0;min-height:100%;background:radial-gradient(circle at 50% 0%,#
 .nav{display:flex;align-items:center;gap:7px;margin:9px 2px 4px;flex-wrap:wrap}
 .nav select{background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:9px;padding:7px 9px;font-size:12.5px;font-family:inherit;max-width:100%;flex:1;min-width:170px}
 .nav a{color:var(--gold);text-decoration:none;border:1px solid var(--line);border-radius:9px;padding:7px 10px;font-size:12px;background:var(--panel2);white-space:nowrap}
+@media(max-width:600px){.nav #backMap{flex:0 0 100%;text-align:center;font-size:15px;font-weight:700;padding:11px 12px}}
 .bar{display:flex;align-items:center;gap:8px;margin:8px 2px 3px;font-size:11px;color:var(--muted)}
 .bar .track{flex:1;height:6px;background:var(--panel2);border-radius:99px;overflow:hidden;border:1px solid var(--line)}
 .bar .fill{height:100%;width:0;background:linear-gradient(90deg,var(--gold),var(--green));transition:width .25s}
@@ -175,7 +176,7 @@ html,body{margin:0;min-height:100%;background:radial-gradient(circle at 50% 0%,#
   </div>
   <div class="nav">
     <select id="sel" aria-label="选择关卡"></select>
-    <a href="Sun的6.5之路_60课完整地图.html">← 返回地图</a>
+    <a href="index.html" id="backMap">← 返回地图</a>
   </div>
   <div class="bar"><span id="phaseTag">P1 · 开场寒暄</span><div class="track"><div class="fill" id="fill"></div></div><span id="pct">0%</span></div>
   <div class="ctrl">
@@ -244,7 +245,7 @@ html,body{margin:0;min-height:100%;background:radial-gradient(circle at 50% 0%,#
     <div class="retake">
       <button class="btn" id="restart">↺ 重来一遍</button>
       <button class="btn" id="nextLesson">下一课任务卡 →</button>
-      <a class="btn" href="Sun的6.5之路_60课完整地图.html">← 回地图点亮进度</a>
+      <a class="btn" href="index.html" id="backMap2">← 回地图点亮进度</a>
     </div>
   </div>
 </div>
@@ -473,6 +474,29 @@ window.addEventListener('hashchange',()=>{
 fillSelect();
 const m=(location.hash||'').match(/^#l(\d{2})$/);
 goLesson(m&&DATA[+m[1]]?+m[1]:1,false,true);
+</script>
+<script>
+/* 返回地图：优先退回上一页（地图），没有历史就直接回地图页，不整页退出 */
+(function(){
+  function scQuery(){
+    var m=location.search.match(/[?&]sharecode=([^&]+)/);
+    return m?('?sharecode='+m[1]):'';
+  }
+  function backMap(){
+    var sameOriginFromMap=false;
+    try{
+      sameOriginFromMap = document.referrer && document.referrer.indexOf(location.origin)===0 && /index\.html|\\/$|\?sharecode/.test(document.referrer);
+    }catch(e){}
+    if(sameOriginFromMap && history.length>1){ history.back(); return; }
+    location.href='index.html'+scQuery();
+  }
+  window.__backMap=backMap;
+  document.addEventListener('click',function(e){
+    var a=e.target&&e.target.closest?e.target.closest('#backMap,#backMap2'):null;
+    if(!a) return;
+    e.preventDefault(); backMap();
+  },true);
+})();
 </script>
 </body>
 </html>
