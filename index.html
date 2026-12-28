@@ -355,7 +355,7 @@ function fill(i){
   const ul=$('ctask'); ul.innerHTML='';
   d.tasks.forEach(t=>{const li=document.createElement('li');li.textContent=t;ul.appendChild(li);});
   $('cpass').textContent=d.pas; $('chw').textContent=d.hw;
-  $('cgoBtn').textContent = d.type==='taskcard' ? '进入任务卡关 →' : (d.type==='scene' ? '进入动态短剧关 →' : '进入这一关 →');
+  $('cgoBtn').textContent = (d.no<=22&&(d.type==='taskcard'||d.type==='game')) ? '进入剧情闯关 · 40 组 →' : (d.type==='scene' ? '进入动态短剧关 →' : '进入这一关 →');
   $('cmark').textContent = done ? '✓ 已点亮这一站（点击取消）' : '标记这一站已走过';
   curIdx=i;
 }
@@ -420,6 +420,10 @@ function openLesson(d){
   activeLesson=d;
   const mobile=matchMedia('(max-width:768px)').matches;
   const goto=url=>{ url=window.__withSC?window.__withSC(url):url; if(mobile) location.href=url; else window.open(url,'_blank'); };
+  if(d.no<=22 && (d.type==='taskcard'||d.type==='game')){
+    goto('tasks.html#l'+String(d.no).padStart(2,'0'));
+    return;
+  }
   if(d.type==='taskcard'){
     goto('tasks.html#l'+String(d.no).padStart(2,'0'));
     return;
