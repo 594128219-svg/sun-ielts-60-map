@@ -681,7 +681,7 @@ function finish(){
   }catch(e){}
   const e=DATA[no].enrich;
   $('taskbox').style.display='none'; $('result').className='result show';
-  $('rsub').textContent='第 '+String(no).padStart(2,'0')+' 课 · '+DATA[no].scene+' ｜ 共 40 组任务卡，答错 '+wrong+' 次。进度已回写地图。';
+  $('rsub').textContent='第 '+String(no).padStart(2,'0')+' 课 · '+DATA[no].scene+' ｜ 共 40 组任务卡，答错 '+wrong+' 次'+(unverified?('，跟读未验证 '+unverified+' 组（请让孩子再读一遍）'):'')+'。进度已回写地图。';
   $('rTrophy').innerHTML='<div class="th">★ '+e.badge+' <span class="tier">L'+DATA[no].tier+' '+DATA[no].tierName+'</span></div>'+
     '<div class="tline">话题：<b>'+DATA[no].topicTag+'</b> ｜ 雅思对应：<b>'+e.ielts+'</b></div>'+
     '<div class="tline" style="margin-top:4px">今天带走：8 组场景词 + 8 句进阶表达 + 40 组实战应答'+(mistakes.length?' ｜ 复盘 '+mistakes.length+' 个语法坑':' ｜ 零失误干净通关')+'。</div>';
