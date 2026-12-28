@@ -343,9 +343,8 @@ function pickVoice(){
   const vs=speechSynthesis.getVoices()||[];
   return vs.find(v=>/en[-_]NZ/i.test(v.lang)) || vs.find(v=>/en[-_]GB/i.test(v.lang)) || vs.find(v=>/^en/i.test(v.lang)) || null;
 }
-function speak(txt,force,slow){
+function speakSys(txt,slow){
   if(!txt||!window.speechSynthesis) return;
-  if(!force&&!spkOn) return;
   try{
     speechSynthesis.cancel();
     const u=new SpeechSynthesisUtterance(txt);
@@ -353,6 +352,49 @@ function speak(txt,force,slow){
     const v=pickVoice(); if(v) u.voice=v;
     speechSynthesis.speak(u);
   }catch(e){}
+}
+/* ===== 真人语音（edge-tts 新西兰神经音色，预生成 mp3 + 分段计时） ===== */
+const AUD_BASE='aud/nz/';
+let TIMING=null, timingP=null;
+function loadTiming(){
+  if(timingP) return timingP;
+  timingP=fetch(AUD_BASE+'timing.json',{cache:'force-cache'})
+    .then(r=>r.ok?r.json():null).catch(()=>null)
+    .then(j=>{ TIMING=j; return j; });
+  return timingP;
+}
+const AUD={};
+function audEl(kind){
+  const key=no+'_'+kind;
+  let a=AUD[key];
+  if(!a){
+    a=new Audio(); a.preload='auto';
+    a.src=AUD_BASE+'l'+String(no).padStart(2,'0')+'_'+kind+'.mp3';
+    a.addEventListener('error',function(){ a._bad=true; });
+    AUD[key]=a;
+  }
+  return a;
+}
+function stopAllAudio(){ for(const k in AUD){ try{AUD[k].pause();}catch(e){} } }
+function playSeg(kind,i,slow,fallbackText){
+  loadTiming().then(function(t){
+    const rec=t&&t[String(no)]&&t[String(no)][kind];
+    const seg=rec&&rec[i];
+    if(!seg||!seg[1]||seg[1]<0.05){ if(fallbackText) speakSys(fallbackText,slow); return; }
+    const a=audEl(kind);
+    if(a._bad){ if(fallbackText) speakSys(fallbackText,slow); return; }
+    const rate=slow?0.78:1;
+    const go=function(){
+      try{ if(window.speechSynthesis) speechSynthesis.cancel(); }catch(e){}
+      try{ a.currentTime=Math.max(0,seg[0]-0.03); }catch(e){}
+      a.playbackRate=rate;
+      const p=a.play(); if(p&&p.catch) p.catch(function(){ if(fallbackText) speakSys(fallbackText,slow); });
+      clearTimeout(a._stop);
+      a._stop=setTimeout(function(){ try{a.pause();}catch(e){} },(seg[1]+0.15)*1000/rate);
+    };
+    if(a.readyState>=1) go();
+    else { a.addEventListener('loadedmetadata',go,{once:true}); try{a.load();}catch(e){} }
+  });
 }
 function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;'); }
 /* ===== 今日节奏：每天建议 8 组，够 8 组就提示收工 ===== */
@@ -439,7 +481,7 @@ function setSpeaker(who){
   $('roleR').classList.toggle('dim',who==='you');
 }
 function lineHTML(side,o,past){
-  const spk = side==='staff' ? '<button class="spkbtn" data-say="'+esc(o.en)+'" aria-label="朗读这句">🔊</button>' : '';
+  const spk = (side==='staff'&&!past) ? '<button class="spkbtn" data-kind="staff" data-i="'+idx+'" aria-label="朗读这句">🔊</button>' : '';
   return '<div class="line '+side+(past?' past':'')+'"><div class="tag">'+(side==='staff'?(DATA[no].role+' 说 · STAFF'):'我说 · YOU')+'</div>'+
          '<div class="en"><span class="et">'+o.en+'</span>'+spk+'</div>'+(o.zh?'<div class="zh">'+o.zh+'</div>':'')+'</div>';
 }
@@ -448,10 +490,11 @@ document.addEventListener('click',function(e){
   const b=e.target&&e.target.closest?e.target.closest('.spkbtn,.osen'):null;
   if(!b) return;
   e.preventDefault(); e.stopPropagation();
-  speak(b.dataset.say||b.getAttribute('data-say')||'',true,false);
+  playSeg(b.dataset.kind||'staff', +b.dataset.i||0, false);
 },true);
 function goLesson(n,updateHash=true,resume=false){
   clearAuto();
+  try{ stopAllAudio(); }catch(e){}
   no=+n; idx=0; wrong=0; hist=[]; mistakes=[]; lastSc=-1;
   $('auto').checked=false;
   let pendingFinish=false;
@@ -467,6 +510,8 @@ function goLesson(n,updateHash=true,resume=false){
   $('taskbox').style.display='block'; $('result').className='result';
   if(pendingFinish){ finish(); return; }
   render();
+  /* 预热本关两个真人语音文件（店员 / 应答），点 🔊 和听示范就不用等 */
+  setTimeout(function(){ try{ loadTiming(); audEl('staff'); audEl('you'); }catch(e){} },1000);
 }
 /* ===== 第 2 步跟读判定 + 第 3 步打字复现 ===== */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -667,8 +712,8 @@ $('saySkip').onclick=()=>{
   $('stageType').className='stage show on';
   stageDone();
 };
-$('sayPlay').onclick=()=>{ speak(sayTarget,true,false); };
-$('sayPlaySlow').onclick=()=>{ speak(sayTarget,true,true); };
+$('sayPlay').onclick=()=>{ const ci=DATA[no].cards[idx].opts.findIndex(x=>x.ok); playSeg('you',idx*3+(ci<0?0:ci),false,sayTarget); };
+$('sayPlaySlow').onclick=()=>{ const ci=DATA[no].cards[idx].opts.findIndex(x=>x.ok); playSeg('you',idx*3+(ci<0?0:ci),true,sayTarget); };
 $('spkOn').onclick=()=>{
   spkOn=!spkOn; saveSpk();
   $('spkOn').className=spkOn?'on':'';
@@ -679,7 +724,7 @@ $('spkSlow').onclick=()=>{
   spkSlow=!spkSlow; saveSpk();
   $('spkSlow').className=spkSlow?'on':'';
   $('spkSlow').textContent='🐢 慢速：'+(spkSlow?'开':'关');
-  if(spkSlow) speak(DATA[no].cards[idx].staff.en,true,true);
+  if(spkSlow) playSeg('staff',idx,true,DATA[no].cards[idx].staff.en);
 };
 /* 打字卡住：逐词露头，点一次多露一个词，不直接给整句 */
 let hintReveal=0;
@@ -737,6 +782,7 @@ function renderScenes(){
 }
 function render(){
   window.__stage={passSay:passSay,judgeType:judgeType,judgeSay:judgeSay,simScore:simScore,norm:norm,state:function(){return {sayPassed:sayPassed,typePassed:typePassed};}};
+  window.__audio={aud:AUD,play:playSeg,timing:function(){return TIMING;}};
   clearAuto();
   const d=DATA[no], c=d.cards[idx];
   showFrame(); setSpeaker('staff');
@@ -761,7 +807,7 @@ function render(){
   if(hist.length>=1){ h+=lineHTML('staff',hist[hist.length-1].staff,1)+lineHTML('you',hist[hist.length-1].you,1); }
   h+=lineHTML('staff',c.staff,false);
   $('dialogue').innerHTML=h;
-  if(spkOn) speak(c.staff.en,false,false);
+  if(spkOn) playSeg('staff',idx,false,c.staff.en);
   $('task').textContent=c.task;
   $('answer').textContent='从下面三句里选一句…';
   $('slot').className='slot'; $('fb').textContent=''; $('fb').className='fb'; $('next').className='next';
@@ -776,7 +822,7 @@ function render(){
   locked=false; $('opts').innerHTML='';
   c.opts.forEach((o,i)=>{
     const b=document.createElement('button'); b.className='opt';
-    b.innerHTML='<span class="k">'+(i+1)+'</span><span>'+esc(o.en)+'</span><span class="osen" data-say="'+esc(o.en)+'">🔊</span>';
+    b.innerHTML='<span class="k">'+(i+1)+'</span><span>'+esc(o.en)+'</span><span class="osen" data-kind="you" data-i="'+(idx*3+i)+'">🔊</span>';
     b.onclick=()=>choose(i,b); $('opts').appendChild(b);
   });
   renderLog(); renderGB(); renderDaily();
@@ -792,7 +838,7 @@ function choose(i,btn){
     return;
   }
   locked=true; all.forEach(b=>b.disabled=true); btn.classList.add('good'); setSpeaker('you');
-  speak(o.en,false,false);
+  playSeg('you',idx*3+i,false,o.en);
   $('slot').className='slot filled';
   $('answer').innerHTML=o.en+(o.zh?'<small>'+o.zh+'</small>':'');
   $('fb').className='fb good'; $('fb').textContent='✓ 对了。'+(idx<39?'':'40 组全部完成，查看结果 →');
