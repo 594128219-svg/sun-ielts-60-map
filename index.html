@@ -173,6 +173,23 @@ audio{height:32px;max-width:100%}
   #lesson{padding:6px}
   #lbody{padding:12px 13px 18px}
 }
+
+/* ---------- 手机端布局修复 ---------- */
+@media (max-width:600px){
+  #hud{justify-content:space-between;align-items:flex-start;gap:8px;padding:8px 10px 16px}
+  #hud>div:first-child{min-width:0;flex:1 1 auto}
+  #hud .sub{max-width:100%;text-align:left;font-size:10px;line-height:1.45;margin-top:4px}
+  #hud .sub br{display:none}
+  #hud>div[style]{font-size:12px !important;text-align:left !important;white-space:normal}
+  .bar{flex:0 0 auto;font-size:10.5px;gap:6px}
+  .track{width:74px;height:7px}
+  #legend{left:6px;bottom:6px;font-size:9.5px;gap:4px 7px;padding:5px 7px;max-width:calc(100vw - 118px)}
+  #ctrl{right:6px;bottom:6px;gap:5px;max-height:58vh;overflow-y:auto;overscroll-behavior:contain}
+  #ctrl button{min-width:70px;padding:7px 6px;font-size:11.5px;border-radius:11px}
+  #ctrl button.ico{font-size:16px;padding:6px 0}
+  #scwrap{gap:4px !important}
+  #scwrap .scb{font-size:10.5px !important;padding:6px 2px !important}
+}
 </style>
 </head>
 <body>
@@ -203,6 +220,13 @@ audio{height:32px;max-width:100%}
   <button id="me">回到第 09 站</button>
   <button id="planbtn">60 课路线表</button>
   <button id="listenbtn" onclick="location.href=(window.__withSC?window.__withSC('listen.html'):'listen.html')">听力关 · 回声谷</button>
+  <div id="scwrap" style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+    <button class="scb" data-sc="shopping" style="min-width:0;padding:7px 4px;font-size:12px">短剧 · 购物</button>
+    <button class="scb" data-sc="restaurant" style="min-width:0;padding:7px 4px;font-size:12px">短剧 · 餐厅</button>
+    <button class="scb" data-sc="station" style="min-width:0;padding:7px 4px;font-size:12px">短剧 · 车站</button>
+    <button class="scb" data-sc="doctor" style="min-width:0;padding:7px 4px;font-size:12px">短剧 · 看病</button>
+    <button class="scb" data-sc="phone" style="min-width:0;padding:7px 4px;font-size:12px">短剧 · 电话</button>
+  </div>
 </div>
 
 <div id="card">
@@ -401,7 +425,7 @@ function openLesson(d){
     return;
   }
   if(d.type==='scene'){
-    const sid=d.extra.scene;
+    const sid=(SCENE_STATIONS[d.no])||(d.extra&&d.extra.scene);
     goto('drama.html#'+sid);
     return;
   }
@@ -584,6 +608,14 @@ window.addEventListener('focus',refreshNodes);
   pinned=true; centerOn(i,Math.max(baseScale(),.6),false);
   setTimeout(()=>showCard(i,innerWidth/2,innerHeight/2),120);
 })();
+</script>
+<script>
+document.querySelectorAll('.scb').forEach(function(b){
+  b.addEventListener('click', function(){
+    var u='drama.html#'+b.dataset.sc;
+    location.href=(window.__withSC?window.__withSC(u):u);
+  });
+});
 </script>
 </body>
 </html>
