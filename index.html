@@ -617,5 +617,23 @@ document.querySelectorAll('.scb').forEach(function(b){
   });
 });
 </script>
+
+<script>
+/* 地图页 sharecode 透传：所有 .html 跳转保留 ?sharecode= */
+(function(){
+  var m = location.search.match(/[?&]sharecode=([^&]+)/);
+  if(!m) return;
+  var sc = decodeURIComponent(m[1]);
+  window.__withSC = function(u){
+    if(!u || u.indexOf('sharecode=')>=0 || !/\.html?($|[?#])/.test(u)) return u;
+    return u.replace(/(\.html?)(?=[?#]|$)/, '$1?sharecode=' + encodeURIComponent(sc));
+  };
+  document.addEventListener('DOMContentLoaded', function(){
+    document.querySelectorAll('a[href]').forEach(function(a){
+      var h = a.getAttribute('href'); if(h) a.setAttribute('href', window.__withSC(h));
+    });
+  });
+})();
+</script>
 </body>
 </html>
