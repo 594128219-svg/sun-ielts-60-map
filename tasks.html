@@ -117,6 +117,7 @@ html,body{margin:0;min-height:100%;background:radial-gradient(circle at 50% 0%,#
 .sbtn.ghost{background:transparent;color:var(--muted);border-color:var(--line);flex:0 0 auto;min-width:0}
 .sbtn.rec{background:#c8402f;border-color:#c8402f;color:#fff}
 .sbtn:disabled{opacity:.6}
+.skipbtn{background:none;border:0;color:#8f8471;font-size:11.5px;text-decoration:underline;font-family:inherit;padding:6px 2px;cursor:pointer}
 .slive{font-size:12.5px;color:var(--muted);margin-top:7px;min-height:16px;line-height:1.5}
 .sfb{font-size:12.5px;margin-top:6px;line-height:1.55}
 .sfb.good{color:var(--green)}
@@ -249,6 +250,10 @@ html,body{margin:0;min-height:100%;background:radial-gradient(circle at 50% 0%,#
           <button class="sbtn" id="sayBtn">● 按一下，开口读</button>
           <button class="sbtn ghost" id="sayPlay">▶ 听示范</button>
         </div>
+        <div class="sbtns" style="margin-top:8px">
+          <button class="sbtn" id="sayOk" style="display:none">✓ 回放确认，读准了 → 去打字</button>
+          <button class="skipbtn" id="saySkip" style="display:none">这台设备录不了，先跳过（记为未验证）</button>
+        </div>
         <div class="slive" id="sayLive"></div>
         <div class="sfb" id="sayFb"></div>
       </div>
@@ -368,7 +373,8 @@ function goLesson(n,updateHash=true,resume=false){
 }
 /* ===== 第 2 步跟读判定 + 第 3 步打字复现 ===== */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-let sayRec=null, sayTarget='', sayPassed=false, typePassed=false, sayForceManual=false, sayTimer=null;
+let sayRec=null, sayTarget='', sayPassed=false, typePassed=false, sayTimer=null;
+let sayMedia=null, sayChunks=[], sayStream=null, sayT0=0, sayPeak=0, sayRaf=0, sayCtx=null, sayDurTimer=null, sayVerified=false, unverified=0;
 function norm(s){return (s||'').toLowerCase().replace(/[\u2019\u2018]/g,"'").replace(/[^a-z0-9' ]+/g,' ').replace(/\s+/g,' ').trim();}
 function wsplit(s){return norm(s).split(' ').filter(Boolean);}
 function simScore(a,b){
@@ -384,7 +390,10 @@ function missingWords(got,target){
   const G=wsplit(got); return wsplit(target).filter(w=>G.indexOf(w)<0);
 }
 function startStages(o){
-  sayTarget=o.en; sayPassed=false; typePassed=false; sayForceManual=false; sayRec=null;
+  sayTarget=o.en; sayPassed=false; typePassed=false; sayRec=null;
+  try{ if(sayMedia && sayMedia.state==='recording') sayMedia.stop(); }catch(e){}
+  stopSayMedia(); sayVerified=false; sayMedia=null;
+  $('sayOk').style.display='none'; $('saySkip').style.display='none';
   $('stages').className='stages show';
   $('sayTarget').textContent=o.en;
   $('sayLive').textContent=''; $('sayFb').className='sfb'; $('sayFb').textContent='';
@@ -395,11 +404,12 @@ function startStages(o){
   $('next').className='next'; clearAuto();
   try{ $('stages').scrollIntoView({behavior:'smooth',block:'nearest'}); }catch(e){}
 }
-function passSay(got){
+function passSay(msg){
   sayPassed=true;
   $('stageSay').className='stage show';
   $('sayFb').className='sfb good';
-  $('sayFb').textContent='✓ 读对了'+(got?'（听到：'+got+'）':'');
+  $('sayFb').textContent=msg||'✓ 通过，进入第 3 步。';
+  $('sayOk').style.display='none'; $('saySkip').style.display='none';
   $('stageType').className='stage show on';
   $('stageType').scrollIntoView({behavior:'smooth',block:'nearest'});
   setTimeout(()=>{ try{$('typeIn').focus();}catch(e){} },260);
@@ -409,25 +419,102 @@ function judgeSay(got){
   if(!got){ $('sayFb').className='sfb bad'; $('sayFb').textContent='没听清，再读一遍这句。'; return; }
   const s=simScore(got,sayTarget);
   $('sayLive').textContent='听到：'+got;
-  if(s>=0.72){ passSay(got); return; }
+  if(s>=0.72){ passSay('✓ 读对了，识别到：'+got+' ｜ 进入第 3 步。'); return; }
   $('sayFb').className='sfb bad';
   const miss=missingWords(got,sayTarget).slice(0,4);
   $('sayFb').textContent='× 还差一点（对上 '+(Math.round(s*100))+'%）。'+(miss.length?'没听清这几处：'+miss.join(' / ')+'。':'')+' 照着上面那句再读一遍。';
 }
-function runSay(){
-  if(sayRec){ try{sayRec.stop();}catch(e){} return; }
-  if(!SR){
-    sayForceManual=true;
+function micUnavailable(){
+  sayVerified=false;
+  $('sayBtn').className='sbtn'; $('sayBtn').textContent='● 按一下，开口读';
+  $('sayFb').className='sfb bad';
+  $('sayFb').textContent='这台设备的浏览器不给录音，也没法自动评分，所以没法判断你读得准不准。建议用 Safari 或 Chrome 打开本页；实在录不了可先跳过（会记为「未验证」）。';
+  $('saySkip').style.display='inline-block';
+  $('sayOk').style.display='none';
+}
+function stopSayMedia(){
+  try{ if(sayDurTimer){clearInterval(sayDurTimer); sayDurTimer=null;} }catch(e){}
+  try{ if(sayRaf){cancelAnimationFrame(sayRaf); sayRaf=0;} }catch(e){}
+  try{ if(sayStream){ sayStream.getTracks().forEach(t=>t.stop()); sayStream=null; } }catch(e){}
+  try{ if(sayCtx){ sayCtx.close(); sayCtx=null; } }catch(e){}
+}
+function minSayDur(){ return Math.max(1.0, Math.min(8, wsplit(sayTarget).length*0.30)); }
+function finishSayRecording(){
+  stopSayMedia();
+  const dur=(Date.now()-sayT0)/1000;
+  const peak=sayPeak;
+  const blob=new Blob(sayChunks,{type:(sayChunks[0]&&sayChunks[0].type)||'audio/webm'});
+  $('sayBtn').className='sbtn'; $('sayBtn').textContent='● 重录一遍';
+  const need=minSayDur();
+  if(dur<need || peak<0.015 || blob.size<2000){
+    sayVerified=false;
     $('sayFb').className='sfb bad';
-    $('sayFb').textContent='这个浏览器不能自动听音评分。请点「听示范」跟着读一遍，读完后点下面的按钮继续。';
-    $('sayBtn').className='sbtn'; $('sayBtn').textContent='我读准了 → 去打字';
+    $('sayFb').textContent='没录到足够的声音：只录了 '+dur.toFixed(1)+' 秒（这句至少 '+need.toFixed(1)+' 秒）'+(peak<0.015?'，而且几乎没声音':'')+'。靠近手机、整句读完再停。';
+    $('sayOk').style.display='none';
     return;
   }
+  sayVerified=true;
+  let url=''; try{ url=URL.createObjectURL(blob); }catch(e){}
+  $('sayLive').innerHTML=(url?'<audio controls src="'+url+'" style="width:100%;margin-top:4px"></audio>':'')+
+    '<div style="font-size:12px;color:#c9b997;margin-top:4px">录到 '+dur.toFixed(1)+' 秒。先回放听一遍，确认这句读对了再点下面的按钮。</div>';
+  $('sayFb').className='sfb';
+  $('sayFb').textContent='';
+  $('sayOk').style.display='inline-block';
+  $('saySkip').style.display='none';
+}
+function runSayManual(){
+  if(sayMedia && sayMedia.state==='recording'){ try{sayMedia.stop();}catch(e){} return; }
+  if(!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder)){ micUnavailable(); return; }
+  navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
+    sayStream=stream; sayChunks=[]; sayPeak=0; sayT0=Date.now(); sayVerified=false;
+    $('sayOk').style.display='none'; $('saySkip').style.display='none';
+    try{
+      const AC=window.AudioContext||window.webkitAudioContext;
+      if(AC){
+        sayCtx=new AC();
+        const src=sayCtx.createMediaStreamSource(stream);
+        const an=sayCtx.createAnalyser(); an.fftSize=1024; src.connect(an);
+        const buf=new Float32Array(an.fftSize);
+        const tick=function(){
+          if(!sayMedia || sayMedia.state!=='recording') return;
+          an.getFloatTimeDomainData(buf);
+          let m=0; for(let i=0;i<buf.length;i++){ const v=Math.abs(buf[i]); if(v>m) m=v; }
+          if(m>sayPeak) sayPeak=m;
+          sayRaf=requestAnimationFrame(tick);
+        };
+        tick();
+      }
+    }catch(e){}
+    try{ sayMedia=new MediaRecorder(stream); }catch(e){ micUnavailable(); stopSayMedia(); return; }
+    sayMedia.ondataavailable=function(e){ if(e.data && e.data.size) sayChunks.push(e.data); };
+    sayMedia.onstop=finishSayRecording;
+    sayMedia.start();
+    $('sayBtn').className='sbtn rec'; $('sayBtn').textContent='● 正在录音…整句读完点一下停';
+    $('sayFb').className='sfb'; $('sayFb').textContent='';
+    $('sayLive').textContent='开始录音…';
+    if(sayDurTimer) clearInterval(sayDurTimer);
+    sayDurTimer=setInterval(function(){
+      if(!sayMedia || sayMedia.state!=='recording') return;
+      $('sayLive').textContent='正在录 '+(Math.round((Date.now()-sayT0)/100)/10).toFixed(1)+' 秒 ｜ 音量 '+(sayPeak>0.06?'够':(sayPeak>0.015?'偏小':'太小，靠近点'));
+    },200);
+  }).catch(function(err){
+    sayVerified=false;
+    const n=(err&&err.name)||'';
+    $('sayBtn').className='sbtn'; $('sayBtn').textContent='● 按一下，开口读';
+    $('sayFb').className='sfb bad';
+    $('sayFb').textContent = (n==='NotAllowedError') ? '麦克风权限被拒了。在浏览器设置里允许本页使用麦克风，然后再点一次。' : ('麦克风打不开（'+n+'）。换 Safari/Chrome 再试。');
+    $('saySkip').style.display='inline-block';
+  });
+}
+function runSay(){
+  if(sayRec){ try{sayRec.stop();}catch(e){} return; }
+  if(sayMedia && sayMedia.state==='recording'){ try{sayMedia.stop();}catch(e){} return; }
+  if(!SR){ runSayManual(); return; }
   let finalTxt='';
   try{
     sayRec=new SR(); sayRec.lang='en-US'; sayRec.interimResults=true; sayRec.continuous=false; sayRec.maxAlternatives=3;
   }catch(e){
-    sayRec=null; sayForceManual=true; $('sayBtn').textContent='我读准了 → 去打字'; return;
+    sayRec=null; runSayManual(); return;
   }
   sayRec.onresult=e=>{
     let interim='';
@@ -442,15 +529,11 @@ function runSay(){
     $('sayBtn').className='sbtn'; $('sayBtn').textContent='● 再读一遍';
     $('sayLive').textContent='';
     const code=err&&err.error;
-    if(code==='not-allowed'||code==='service-not-allowed'){
-      sayForceManual=true;
-      $('sayFb').className='sfb bad';
-      $('sayFb').textContent='没拿到麦克风权限。允许麦克风后再点一次；或点同一按钮手动确认继续。';
-      $('sayBtn').textContent='我已允许，手动确认继续';
-    }else if(code==='no-speech'){
+    if(code==='no-speech'){
       $('sayFb').className='sfb bad'; $('sayFb').textContent='没听到声音，靠近手机再读一遍。';
     }else{
-      $('sayFb').className='sfb bad'; $('sayFb').textContent='听音服务没连上，再点一次试试。';
+      $('sayFb').className='sfb bad'; $('sayFb').textContent='这个浏览器不给自动评分，改用录音自检：点按钮开始录音，整句读完再停。';
+      runSayManual();
     }
   };
   sayRec.onend=()=>{
@@ -468,12 +551,24 @@ function runSay(){
     $('sayLive').textContent='';
   }catch(e){
     sayRec=null; $('sayBtn').className='sbtn'; $('sayBtn').textContent='● 再读一遍';
-    $('sayFb').className='sfb bad'; $('sayFb').textContent='麦克风起不来，检查一下权限再点。';
+    $('sayFb').className='sfb bad'; $('sayFb').textContent='麦克风起不来，改用录音自检。';
+    runSayManual();
   }
 }
-$('sayBtn').onclick=()=>{
-  if(sayForceManual){ sayForceManual=false; passSay('手动确认'); return; }
-  runSay();
+$('sayBtn').onclick=()=>{ runSay(); };
+$('sayOk').onclick=()=>{
+  if(!sayVerified) return;
+  const dur=((Date.now()-sayT0)/1000).toFixed(1);
+  passSay('✓ 已录到 '+dur+' 秒并回放确认，进入第 3 步。');
+};
+$('saySkip').onclick=()=>{
+  sayPassed=true; sayVerified=false; unverified++;
+  $('stageSay').className='stage show';
+  $('sayFb').className='sfb';
+  $('sayFb').textContent='已跳过录音（标记为未验证，结果页会记一笔）。';
+  $('sayOk').style.display='none'; $('saySkip').style.display='none';
+  $('stageType').className='stage show on';
+  stageDone();
 };
 $('sayPlay').onclick=()=>{
   try{
@@ -536,7 +631,9 @@ function render(){
   $('slot').className='slot'; $('fb').textContent=''; $('fb').className='fb'; $('next').className='next';
   $('up').className='up';
   if(sayRec){ try{sayRec.abort();}catch(e){} sayRec=null; }
-  sayPassed=false; typePassed=false; sayForceManual=false;
+  sayPassed=false; typePassed=false; sayVerified=false;
+  try{ if(sayMedia && sayMedia.state==='recording') sayMedia.stop(); }catch(e){}
+  $('sayOk').style.display='none'; $('saySkip').style.display='none';
   $('stages').className='stages'; $('sayLive').textContent=''; $('sayFb').textContent=''; $('sayFb').className='sfb';
   $('typeIn').value=''; $('typeFb').textContent=''; $('typeFb').className='sfb';
   $('stageSay').className='stage'; $('stageType').className='stage';
