@@ -105,6 +105,24 @@ html,body{margin:0;min-height:100%;background:radial-gradient(circle at 50% 0%,#
 .up .uzh{font-size:11.5px;color:var(--muted);margin-top:2px}
 .up .base{font-size:12px;color:var(--muted);margin-top:6px;padding-top:6px;border-top:1px dashed var(--line)}
 .up .base b{color:var(--green)}
+.stages{display:none;margin-top:10px}
+.stages.show{display:block}
+.stage{display:none;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:9px;background:var(--panel2)}
+.stage.show{display:block}
+.stage.on{border-color:rgba(232,185,106,.55);box-shadow:0 0 0 1px rgba(232,185,106,.18) inset}
+.shead{font-size:11.5px;letter-spacing:.6px;color:var(--gold);font-weight:700;margin-bottom:6px}
+.stell{font-size:15px;font-weight:700;line-height:1.4;color:var(--gold2);margin-bottom:8px}
+.sbtns{display:flex;gap:8px;flex-wrap:wrap}
+.sbtn{border:1px solid rgba(232,185,106,.5);background:rgba(232,185,106,.12);color:var(--gold2);border-radius:10px;padding:9px 13px;font-size:13.5px;font-weight:700;font-family:inherit;cursor:pointer;flex:1 1 auto;min-width:120px}
+.sbtn.ghost{background:transparent;color:var(--muted);border-color:var(--line);flex:0 0 auto;min-width:0}
+.sbtn.rec{background:#c8402f;border-color:#c8402f;color:#fff}
+.sbtn:disabled{opacity:.6}
+.slive{font-size:12.5px;color:var(--muted);margin-top:7px;min-height:16px;line-height:1.5}
+.sfb{font-size:12.5px;margin-top:6px;line-height:1.55}
+.sfb.good{color:var(--green)}
+.sfb.bad{color:#e58a7c}
+.tinput{width:100%;box-sizing:border-box;border:1px solid var(--line);background:#0e1a14;color:#f2e9d8;border-radius:10px;padding:11px 12px;font-size:15px;font-family:inherit;margin-bottom:8px}
+.tinput:focus{outline:none;border-color:rgba(232,185,106,.6)}
 .speak{margin-top:10px;border:1.5px solid var(--gold);border-radius:12px;padding:11px 12px;background:linear-gradient(135deg,rgba(232,185,106,.14),rgba(143,211,166,.06));display:none}
 .speak.show{display:block}
 .speak .st{font-size:11px;letter-spacing:.8px;color:var(--gold);font-weight:700;margin-bottom:5px}
@@ -180,7 +198,7 @@ html,body{margin:0;min-height:100%;background:radial-gradient(circle at 50% 0%,#
   </div>
   <div class="bar"><span id="phaseTag">P1 · 开场寒暄</span><div class="track"><div class="fill" id="fill"></div></div><span id="pct">0%</span></div>
   <div class="ctrl">
-    <label><input type="checkbox" id="auto" checked> 选对后自动下一张</label>
+    <label><input type="checkbox" id="auto"> 三步都过自动下一组</label>
     <span>跳到</span>
     <select id="jump" aria-label="跳到指定组"></select>
     <button id="prevBtn">← 上一组</button>
@@ -223,6 +241,24 @@ html,body{margin:0;min-height:100%;background:radial-gradient(circle at 50% 0%,#
     <div class="opts" id="opts"></div>
     <div class="fb" id="fb"></div>
     <div class="up" id="up"></div>
+    <div class="stages" id="stages">
+      <div class="stage" id="stageSay">
+        <div class="shead">第 2 步 · 跟读这句，读准才放行</div>
+        <div class="stell" id="sayTarget"></div>
+        <div class="sbtns">
+          <button class="sbtn" id="sayBtn">● 按一下，开口读</button>
+          <button class="sbtn ghost" id="sayPlay">▶ 听示范</button>
+        </div>
+        <div class="slive" id="sayLive"></div>
+        <div class="sfb" id="sayFb"></div>
+      </div>
+      <div class="stage" id="stageType">
+        <div class="shead">第 3 步 · 把这句话打出来</div>
+        <input class="tinput" id="typeIn" type="text" inputmode="latin" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="在这里打出你刚才说的整句">
+        <div class="sbtns"><button class="sbtn" id="typeBtn">提交这一句</button></div>
+        <div class="sfb" id="typeFb"></div>
+      </div>
+    </div>
     <button class="next" id="next">进入下一组 →</button>
     <details class="log"><summary>查看本关对话记录（已过 <span id="logcnt">0</span> 组）</summary><div class="items" id="logitems"></div></details>
   </div>
@@ -316,7 +352,7 @@ function lineHTML(side,o,past){
 function goLesson(n,updateHash=true,resume=false){
   clearAuto();
   no=+n; idx=0; wrong=0; hist=[]; mistakes=[];
-  $('auto').checked=true;
+  $('auto').checked=false;
   let pendingFinish=false;
   if(resume){ const st=getState(no); if(st&&st.idx>0){ idx=st.idx; wrong=st.wrong||0; hist=st.hist||[]; mistakes=st.mistakes||[]; if(idx>=40) pendingFinish=true; } }
   if(updateHash) location.hash='l'+String(no).padStart(2,'0');
@@ -330,7 +366,152 @@ function goLesson(n,updateHash=true,resume=false){
   if(pendingFinish){ finish(); return; }
   render();
 }
+/* ===== 第 2 步跟读判定 + 第 3 步打字复现 ===== */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let sayRec=null, sayTarget='', sayPassed=false, typePassed=false, sayForceManual=false;
+function norm(s){return (s||'').toLowerCase().replace(/[\u2019\u2018]/g,"'").replace(/[^a-z0-9' ]+/g,' ').replace(/\s+/g,' ').trim();}
+function wsplit(s){return norm(s).split(' ').filter(Boolean);}
+function simScore(a,b){
+  const A=wsplit(a),B=wsplit(b);
+  if(!A.length||!B.length) return 0;
+  const dp=[]; for(let i=0;i<=A.length;i++){dp.push(new Array(B.length+1).fill(0));}
+  for(let i=1;i<=A.length;i++)for(let j=1;j<=B.length;j++){
+    dp[i][j]=(A[i-1]===B[j-1])?dp[i-1][j-1]+1:Math.max(dp[i-1][j],dp[i][j-1]);
+  }
+  return dp[A.length][B.length]/Math.max(A.length,B.length);
+}
+function missingWords(got,target){
+  const G=wsplit(got); return wsplit(target).filter(w=>G.indexOf(w)<0);
+}
+function startStages(o){
+  sayTarget=o.en; sayPassed=false; typePassed=false; sayForceManual=false; sayRec=null;
+  $('stages').className='stages show';
+  $('sayTarget').textContent=o.en;
+  $('sayLive').textContent=''; $('sayFb').className='sfb'; $('sayFb').textContent='';
+  $('typeIn').value=''; $('typeFb').className='sfb'; $('typeFb').textContent='';
+  $('stageSay').className='stage show on';
+  $('stageType').className='stage';
+  $('sayBtn').className='sbtn'; $('sayBtn').textContent='● 按一下，开口读';
+  $('next').className='next'; clearAuto();
+  try{ $('stages').scrollIntoView({behavior:'smooth',block:'nearest'}); }catch(e){}
+}
+function passSay(got){
+  sayPassed=true;
+  $('stageSay').className='stage show';
+  $('sayFb').className='sfb good';
+  $('sayFb').textContent='✓ 读对了'+(got?'（听到：'+got+'）':'');
+  $('stageType').className='stage show on';
+  $('stageType').scrollIntoView({behavior:'smooth',block:'nearest'});
+  setTimeout(()=>{ try{$('typeIn').focus();}catch(e){} },260);
+  stageDone();
+}
+function judgeSay(got){
+  if(!got){ $('sayFb').className='sfb bad'; $('sayFb').textContent='没听清，再读一遍这句。'; return; }
+  const s=simScore(got,sayTarget);
+  $('sayLive').textContent='听到：'+got;
+  if(s>=0.72){ passSay(got); return; }
+  $('sayFb').className='sfb bad';
+  const miss=missingWords(got,sayTarget).slice(0,4);
+  $('sayFb').textContent='× 还差一点（对上 '+(Math.round(s*100))+'%）。'+(miss.length?'没听清这几处：'+miss.join(' / ')+'。':'')+' 照着上面那句再读一遍。';
+}
+function runSay(){
+  if(sayRec){ try{sayRec.stop();}catch(e){} return; }
+  if(!SR){
+    sayForceManual=true;
+    $('sayFb').className='sfb bad';
+    $('sayFb').textContent='这个浏览器不能自动听音评分。请点「听示范」跟着读一遍，读完后点下面的按钮继续。';
+    $('sayBtn').className='sbtn'; $('sayBtn').textContent='我读准了 → 去打字';
+    return;
+  }
+  let finalTxt='';
+  try{
+    sayRec=new SR(); sayRec.lang='en-US'; sayRec.interimResults=true; sayRec.continuous=false; sayRec.maxAlternatives=3;
+  }catch(e){
+    sayRec=null; sayForceManual=true; $('sayBtn').textContent='我读准了 → 去打字'; return;
+  }
+  sayRec.onresult=e=>{
+    let interim='';
+    for(let i=e.resultIndex;i<e.results.length;i++){
+      const r=e.results[i];
+      if(r.isFinal) finalTxt+=r[0].transcript+' '; else interim+=r[0].transcript;
+    }
+    $('sayLive').textContent='听到：'+(finalTxt+interim).replace(/\s+/g,' ').trim();
+  };
+  sayRec.onerror=err=>{
+    sayRec=null;
+    $('sayBtn').className='sbtn'; $('sayBtn').textContent='● 再读一遍';
+    $('sayLive').textContent='';
+    const code=err&&err.error;
+    if(code==='not-allowed'||code==='service-not-allowed'){
+      sayForceManual=true;
+      $('sayFb').className='sfb bad';
+      $('sayFb').textContent='没拿到麦克风权限。允许麦克风后再点一次；或点同一按钮手动确认继续。';
+      $('sayBtn').textContent='我已允许，手动确认继续';
+    }else if(code==='no-speech'){
+      $('sayFb').className='sfb bad'; $('sayFb').textContent='没听到声音，靠近手机再读一遍。';
+    }else{
+      $('sayFb').className='sfb bad'; $('sayFb').textContent='听音服务没连上，再点一次试试。';
+    }
+  };
+  sayRec.onend=()=>{
+    sayRec=null;
+    $('sayBtn').className='sbtn'; $('sayBtn').textContent='● 再读一遍';
+    const got=(finalTxt||($('sayLive').textContent||'').replace('听到：','')).replace(/\s+/g,' ').trim();
+    if(!sayPassed) judgeSay(got);
+  };
+  try{
+    sayRec.start();
+    $('sayBtn').className='sbtn rec'; $('sayBtn').textContent='● 正在听…读完点一下停';
+    $('sayFb').className='sfb'; $('sayFb').textContent='';
+    $('sayLive').textContent='';
+  }catch(e){
+    sayRec=null; $('sayBtn').className='sbtn'; $('sayBtn').textContent='● 再读一遍';
+    $('sayFb').className='sfb bad'; $('sayFb').textContent='麦克风起不来，检查一下权限再点。';
+  }
+}
+$('sayBtn').onclick=()=>{
+  if(sayForceManual){ sayForceManual=false; passSay('手动确认'); return; }
+  runSay();
+};
+$('sayPlay').onclick=()=>{
+  try{
+    if(!window.speechSynthesis) return;
+    speechSynthesis.cancel();
+    const u=new SpeechSynthesisUtterance(sayTarget);
+    u.lang='en-US'; u.rate=0.92;
+    speechSynthesis.speak(u);
+  }catch(e){}
+};
+function judgeType(){
+  const got=$('typeIn').value||'';
+  if(!wsplit(got).length){ $('typeFb').className='sfb bad'; $('typeFb').textContent='先打一句再提交。'; return; }
+  const a=norm(got), b=norm(sayTarget);
+  if(a===b){
+    typePassed=true;
+    $('typeFb').className='sfb good';
+    $('typeFb').textContent='✓ 打对了，这一组通过。';
+    $('stageType').className='stage show';
+    stageDone();
+    return;
+  }
+  const s=simScore(got,sayTarget);
+  const miss=missingWords(got,sayTarget).slice(0,5);
+  $('typeFb').className='sfb bad';
+  if(s>=0.9) $('typeFb').textContent='× 只差一点（'+(Math.round(s*100))+'%）。对照上面那句改一下：'+(miss.length?'漏了 '+miss.join(' / '):'看看拼写和空格。');
+  else $('typeFb').textContent='× 还没对上（'+(Math.round(s*100))+'%）。'+(miss.length?'漏了：'+miss.join(' / ')+'。':'')+' 照着上面那句重打一遍。';
+}
+$('typeBtn').onclick=judgeType;
+$('typeIn').addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); judgeType(); } });
+function stageDone(){
+  if(sayPassed&&typePassed){
+    $('next').className='next show';
+    $('next').textContent=(idx===39)?'查看任务结果 →':'进入下一组 →';
+    clearAuto();
+    if($('auto').checked) autoTimer=setTimeout(()=>{ autoTimer=null; $('next').click(); },2600);
+  }
+}
 function render(){
+  window.__stage={passSay:passSay,judgeType:judgeType,judgeSay:judgeSay,simScore:simScore,norm:norm,state:function(){return {sayPassed:sayPassed,typePassed:typePassed};}};
   clearAuto();
   const d=DATA[no], c=d.cards[idx];
   showFrame(); setSpeaker('staff');
@@ -352,6 +533,11 @@ function render(){
   $('answer').textContent='从下面三句里选一句…';
   $('slot').className='slot'; $('fb').textContent=''; $('fb').className='fb'; $('next').className='next';
   $('up').className='up';
+  if(sayRec){ try{sayRec.abort();}catch(e){} sayRec=null; }
+  sayPassed=false; typePassed=false; sayForceManual=false;
+  $('stages').className='stages'; $('sayLive').textContent=''; $('sayFb').textContent=''; $('sayFb').className='sfb';
+  $('typeIn').value=''; $('typeFb').textContent=''; $('typeFb').className='sfb';
+  $('stageSay').className='stage'; $('stageType').className='stage';
   locked=false; $('opts').innerHTML='';
   c.opts.forEach((o,i)=>{
     const b=document.createElement('button'); b.className='opt';
@@ -379,10 +565,7 @@ function choose(i,btn){
   $('up').innerHTML='<div class="utag">表达升级 · '+up[2]+'</div><div class="uen">'+up[0]+'</div><div class="uzh">'+up[1]+'</div>'+
     '<div class="base">你选的：<b>'+o.en+'</b> ｜ 本阶段更地道的说法见上句</div>';
   hist.push({label:c.label,stage:stage,staff:c.staff,you:o,up:up[0]}); saveState(); renderLog();
-  $('next').className='next show';
-  $('next').textContent=(idx===39)?'查看任务结果 →':'进入下一组 →';
-  clearAuto();
-  if($('auto').checked) autoTimer=setTimeout(()=>{ autoTimer=null; $('next').click(); },2600);
+  startStages(o);
 }
 function renderLog(){
   $('logcnt').textContent=hist.length;
@@ -485,7 +668,7 @@ goLesson(m&&DATA[+m[1]]?+m[1]:1,false,true);
   function backMap(){
     var sameOriginFromMap=false;
     try{
-      sameOriginFromMap = document.referrer && document.referrer.indexOf(location.origin)===0 && /index\.html|\\/$|\?sharecode/.test(document.referrer);
+      sameOriginFromMap = document.referrer && document.referrer.indexOf(location.origin)===0 && /index\.html|\/$|\?sharecode/.test(document.referrer);
     }catch(e){}
     if(sameOriginFromMap && history.length>1){ history.back(); return; }
     location.href='index.html'+scQuery();
