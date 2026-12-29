@@ -297,7 +297,7 @@ html,body{background:radial-gradient(circle at 50% -10%,#fdf7ea 0%,var(--bg) 60%
 .up .base b{color:var(--green)}
 
 /* 三步区 */
-.stages>.stage{background:#fdf9f1;border:1px solid #eddfc8;border-radius:16px;padding:12px 13px}
+.stages>.stage{aspect-ratio:auto;background:#fdf9f1;border:1px solid #eddfc8;border-radius:16px;padding:12px 13px}
 .stages>.stage.on{background:#fff;border-color:rgba(168,64,43,.45);box-shadow:0 4px 16px rgba(168,64,43,.10)}
 .shead{color:var(--brand);font-size:11px;letter-spacing:.8px;font-weight:800}
 .stell{color:var(--gold2);font-size:15.5px}
@@ -368,7 +368,7 @@ html,body{background:radial-gradient(circle at 50% -10%,#fdf7ea 0%,var(--bg) 60%
   #app>.stagewrap{grid-column:1;grid-row:auto;max-width:352px}
   #app>.card{grid-column:2}
   #app>.result{grid-column:1/-1}
-  .stage{max-width:352px;margin-bottom:0}
+  .stagewrap>.stage{max-width:352px;margin-bottom:0}
   .card{padding:16px 18px}
   .top h1{font-size:18px}
   .scbar{margin:4px 0 10px}
@@ -383,7 +383,7 @@ html,body{background:radial-gradient(circle at 50% -10%,#fdf7ea 0%,var(--bg) 60%
 }
 @media(min-width:1400px){
   #app{max-width:1080px;grid-template-columns:400px minmax(0,1fr);column-gap:26px}
-  #app>.stagewrap,.stage{max-width:400px}
+  #app>.stagewrap,.stagewrap>.stage{max-width:400px}
 }
 
 </style>
