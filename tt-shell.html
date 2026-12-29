@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>潼潼专关 · 幼儿园家长沟通</title>
+<style>
+html,body{margin:0;height:100%;background:#fbf3e6;color:#8a4b2a;
+ font-family:-apple-system,"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+#boot{display:flex;height:100%;align-items:center;justify-content:center;flex-direction:column;gap:10px;font-size:14px;text-align:center;padding:0 24px}
+#boot b{font-size:15px}
+#boot small{color:#b08a6a;font-size:12px;line-height:1.6}
+.dot{width:34px;height:34px;border-radius:50%;border:3px solid #eddcc4;border-top-color:#d98b4a;animation:sp 1s linear infinite;margin-bottom:4px}
+@keyframes sp{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<div id="boot"><div class="dot"></div><b>正在加载关卡…</b><small>第一次打开需要 1–3 秒</small></div>
+<script>
+(function(){
+  var FILE='tt-kg.html';
+  var BASE=[
+    'https://cdn.jsdelivr.net/gh/594128219-svg/sun-ielts-60-map@main/'+FILE,
+    'https://gh-proxy.com/raw.githubusercontent.com/594128219-svg/sun-ielts-60-map/main/'+FILE,
+    'https://raw.githubusercontent.com/594128219-svg/sun-ielts-60-map/main/'+FILE
+  ];
+  var i=0, boot=document.getElementById('boot');
+  function fail(){
+    boot.innerHTML='<b>内容没取到</b><small>检查网络后点浏览器刷新（Ctrl+R / 下拉刷新）<br>链接不用换，还是这一个</small>';
+  }
+  function go(){
+    if(i>=BASE.length){ fail(); return; }
+    var u=BASE[i++]+'?t='+Date.now();
+    fetch(u,{cache:'no-store'}).then(function(r){ if(!r.ok) throw new Error(r.status); return r.text(); })
+      .then(function(t){
+        if(t.indexOf('<html')<0 && t.indexOf('<!DOCTYPE')<0) throw new Error('bad');
+        document.open(); document.write(t); document.close();
+      })
+      .catch(function(){ go(); });
+  }
+  go();
+})();
+</script>
+</body>
+</html>
