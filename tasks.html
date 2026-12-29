@@ -355,7 +355,7 @@ function speakSys(txt,slow){
 }
 /* ===== 真人语音（edge-tts 新西兰神经音色，预生成 mp3 + 分段计时） ===== */
 const AUD_BASE='aud/nz/';
-const AUD_VER='?v=20261228b';
+const AUD_VER='?v=20261229a';
 let TIMING=null, timingP=null;
 function loadTiming(){
   if(timingP) return timingP;
@@ -899,8 +899,14 @@ $('next').onclick=()=>{
   if(!(sayPassed&&typePassed)) return;
   if(idx<39){ bumpDaily(); idx++; saveState(); render(); } else { bumpDaily(); finish(); }
 };
-$('prevBtn').onclick=()=>{ if(idx>0){ idx--; saveState(); render(); } };
-$('jump').onchange=e=>{ idx=+e.target.value; saveState(); render(); };
+/* 回到前面的卡片：把已记录的回合裁到当前位置，避免同一组被记两遍（结算页 40 组稿会重复） */
+function goIdx(k){
+  idx=Math.max(0,Math.min(39,k));
+  if(hist.length>idx) hist=hist.slice(0,idx);
+  saveState(); render();
+}
+$('prevBtn').onclick=()=>{ if(idx>0) goIdx(idx-1); };
+$('jump').onchange=e=>goIdx(+e.target.value);
 $('restart').onclick=()=>goLesson(no,false);
 $('nextLesson').onclick=()=>goLesson(Math.min(Object.keys(DATA).length,no+1));
 $('sel').onchange=e=>goLesson(+e.target.value);
